@@ -1,25 +1,29 @@
-const Database = require('better-sqlite3');
-const fs = require('fs');
-const path = require('path');
+const mysql = require('mysql2/promise');
 
-const dbPath = path.join(__dirname, 'crm.db');
-const db = new Database(dbPath);
+// Connection pool
+let pool;
 
-// Enable foreign keys
-db.pragma('foreign_keys = ON');
-
-// Initialize schema if needed
-const schemaPath = path.join(__dirname, 'schema.sql');
-if (fs.existsSync(schemaPath)) {
-    const schema = fs.readFileSync(schemaPath, 'utf8');
-    db.exec(schema);
-    console.log('✅ Database schema initialized');
+async function getPool() {
+    if (!pool) {
+        pool = mysql.createPool({
+            host: process.env.DB_HOST || 'localhost',
+            user: process.env.DB_USER || 'root',
+            password: process.env.DB_PASSWORD || '',
+            database: process.env.DB_NAME || 'amorphic_crm',
+            waitForConnections: true,
+            connectionLimit: 10,
+            queueLimit: 0
+        });
+        console.log('✅ Database pool created');
+    }
+    return pool;
 }
 
 // Helper functions
 const dbHelpers = {
     // Get all with optional filters
-    all(table, where = {}, orderBy = 'created_at DESC', limit = 100) {
+    async all(table, where = {}, orderBy = 'created_at DESC', limit = 100) {
+        const pool = await getPool();
         let sql = `SELECT * FROM ${table}`;
         const values = [];
         
@@ -32,92 +36,127 @@ const dbHelpers = {
         }
         
         sql += ` ORDER BY ${orderBy} LIMIT ${limit}`;
-        return db.prepare(sql).all(...values);
+        const [rows] = await pool.execute(sql, values);
+        return rows;
     },
     
     // Get one by ID
-    get(table, id) {
-        return db.prepare(`SELECT * FROM ${table} WHERE id = ?`).get(id);
+    async get(table, id) {
+        const pool = await getPool();
+        const [rows] = await pool.execute(`SELECT * FROM ${table} WHERE id = ?`, [id]);
+        return rows[0];
     },
     
     // Search across tables
-    search(query) {
+    async search(query) {
+        const pool = await getPool();
         const searchTerm = `%${query}%`;
-        const results = {
-            organizations: db.prepare(`
-                SELECT * FROM organizations 
-                WHERE name LIKE ? OR city LIKE ?
-                LIMIT 20
-            `).all(searchTerm, searchTerm),
-            contacts: db.prepare(`
-                SELECT c.*, o.name as org_name 
-                FROM contacts c
-                LEFT JOIN organizations o ON c.organization_id = o.id
-                WHERE c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?
-                LIMIT 20
-            `).all(searchTerm, searchTerm, searchTerm, searchTerm),
-            orders: db.prepare(`
-                SELECT ord.*, o.name as org_name, c.first_name, c.last_name
-                FROM orders ord
-                LEFT JOIN organizations o ON ord.organization_id = o.id
-                LEFT JOIN contacts c ON ord.contact_id = c.id
-                WHERE ord.order_number LIKE ? OR o.name LIKE ?
-                LIMIT 20
-            `).all(searchTerm, searchTerm)
-        };
-        return results;
+        
+        const [organizations] = await pool.execute(`
+            SELECT * FROM organizations 
+            WHERE name LIKE ? OR city LIKE ?
+            LIMIT 20
+        `, [searchTerm, searchTerm]);
+        
+        const [contacts] = await pool.execute(`
+            SELECT c.*, o.name as org_name 
+            FROM contacts c
+            LEFT JOIN organizations o ON c.organization_id = o.id
+            WHERE c.first_name LIKE ? OR c.last_name LIKE ? OR c.email LIKE ? OR c.phone LIKE ?
+            LIMIT 20
+        `, [searchTerm, searchTerm, searchTerm, searchTerm]);
+        
+        const [orders] = await pool.execute(`
+            SELECT ord.*, o.name as org_name, c.first_name, c.last_name
+            FROM orders ord
+            LEFT JOIN organizations o ON ord.organization_id = o.id
+            LEFT JOIN contacts c ON ord.contact_id = c.id
+            WHERE ord.order_number LIKE ? OR o.name LIKE ?
+            LIMIT 20
+        `, [searchTerm, searchTerm]);
+        
+        return { organizations, contacts, orders };
     },
     
     // Insert
-    insert(table, data) {
+    async insert(table, data) {
+        const pool = await getPool();
         const keys = Object.keys(data);
         const placeholders = keys.map(() => '?').join(', ');
         const sql = `INSERT INTO ${table} (${keys.join(', ')}) VALUES (${placeholders})`;
-        const result = db.prepare(sql).run(...Object.values(data));
-        return result.lastInsertRowid;
+        const [result] = await pool.execute(sql, Object.values(data));
+        return result.insertId;
     },
     
     // Update
-    update(table, id, data) {
-        data.updated_at = new Date().toISOString();
+    async update(table, id, data) {
+        const pool = await getPool();
+        data.updated_at = new Date();
         const sets = Object.keys(data).map(k => `${k} = ?`).join(', ');
         const sql = `UPDATE ${table} SET ${sets} WHERE id = ?`;
-        return db.prepare(sql).run(...Object.values(data), id);
+        const [result] = await pool.execute(sql, [...Object.values(data), id]);
+        return result;
     },
     
     // Delete
-    delete(table, id) {
-        return db.prepare(`DELETE FROM ${table} WHERE id = ?`).run(id);
+    async delete(table, id) {
+        const pool = await getPool();
+        const [result] = await pool.execute(`DELETE FROM ${table} WHERE id = ?`, [id]);
+        return result;
     },
     
     // Raw query
-    query(sql, params = []) {
-        return db.prepare(sql).all(...params);
+    async query(sql, params = []) {
+        const pool = await getPool();
+        const [rows] = await pool.execute(sql, params);
+        return rows;
     },
     
     // Raw run (for INSERT/UPDATE/DELETE)
-    run(sql, params = []) {
-        return db.prepare(sql).run(...params);
+    async run(sql, params = []) {
+        const pool = await getPool();
+        const [result] = await pool.execute(sql, params);
+        return result;
     },
     
     // Dashboard stats
-    getStats() {
+    async getStats() {
+        const pool = await getPool();
+        
+        const [[{orgCount}]] = await pool.execute('SELECT COUNT(*) as orgCount FROM organizations');
+        const [[{contactCount}]] = await pool.execute('SELECT COUNT(*) as contactCount FROM contacts');
+        const [[{enquiryTotal}]] = await pool.execute('SELECT COUNT(*) as enquiryTotal FROM enquiries');
+        const [[{enquiryNew}]] = await pool.execute("SELECT COUNT(*) as enquiryNew FROM enquiries WHERE status = 'new'");
+        const [[{enquiryProgress}]] = await pool.execute("SELECT COUNT(*) as enquiryProgress FROM enquiries WHERE status = 'in_progress'");
+        const [[{orderTotal}]] = await pool.execute('SELECT COUNT(*) as orderTotal FROM orders');
+        const [[{orderPending}]] = await pool.execute("SELECT COUNT(*) as orderPending FROM orders WHERE production_status = 'pending'");
+        const [[{orderProduction}]] = await pool.execute("SELECT COUNT(*) as orderProduction FROM orders WHERE production_status = 'production'");
+        const [[{revenue}]] = await pool.execute("SELECT COALESCE(SUM(total), 0) as revenue FROM orders WHERE payment_status = 'paid'");
+        
         return {
-            organizations: db.prepare('SELECT COUNT(*) as count FROM organizations').get().count,
-            contacts: db.prepare('SELECT COUNT(*) as count FROM contacts').get().count,
+            organizations: orgCount,
+            contacts: contactCount,
             enquiries: {
-                total: db.prepare('SELECT COUNT(*) as count FROM enquiries').get().count,
-                new: db.prepare("SELECT COUNT(*) as count FROM enquiries WHERE status = 'new'").get().count,
-                in_progress: db.prepare("SELECT COUNT(*) as count FROM enquiries WHERE status = 'in_progress'").get().count
+                total: enquiryTotal,
+                new: enquiryNew,
+                in_progress: enquiryProgress
             },
             orders: {
-                total: db.prepare('SELECT COUNT(*) as count FROM orders').get().count,
-                pending: db.prepare("SELECT COUNT(*) as count FROM orders WHERE production_status = 'pending'").get().count,
-                production: db.prepare("SELECT COUNT(*) as count FROM orders WHERE production_status = 'production'").get().count
+                total: orderTotal,
+                pending: orderPending,
+                production: orderProduction
             },
-            revenue: db.prepare("SELECT COALESCE(SUM(total), 0) as total FROM orders WHERE payment_status = 'paid'").get().total
+            revenue: revenue
         };
+    },
+    
+    // Initialize connection
+    async init() {
+        const pool = await getPool();
+        const [rows] = await pool.execute('SELECT 1');
+        console.log('✅ Database connected');
+        return pool;
     }
 };
 
-module.exports = { db, ...dbHelpers };
+module.exports = dbHelpers;
