@@ -1,0 +1,113 @@
+<%- include('../layout', { body: `
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/enquiries">Enquiries</a></li>
+        <li class="breadcrumb-item active">#${enquiry.id}</li>
+    </ol>
+</nav>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="bi bi-chat-dots me-2"></i>Enquiry #${enquiry.id}</span>
+                <span class="badge bg-${enquiry.status === 'new' ? 'primary' : enquiry.status === 'in_progress' ? 'warning' : 'secondary'}">${enquiry.status}</span>
+            </div>
+            <div class="card-body">
+                <h6>Original Message:</h6>
+                <div class="bg-light p-3 rounded mb-3">
+                    <pre class="mb-0" style="white-space: pre-wrap;">${enquiry.raw_message || 'No message content'}</pre>
+                </div>
+                ${enquiry.summary ? `<h6>Summary:</h6><p>${enquiry.summary}</p>` : ''}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header"><i class="bi bi-chat-left-text me-2"></i>Conversation</div>
+            <div class="card-body">
+                ${conversations.length === 0 ? '<p class="text-muted">No conversation yet</p>' : ''}
+                ${conversations.map(c => `
+                    <div class="mb-3 ${c.direction === 'outbound' ? 'ps-4 border-start border-primary' : ''}">
+                        <div class="d-flex justify-content-between">
+                            <strong>${c.sent_by}</strong>
+                            <small class="text-muted">${new Date(c.created_at).toLocaleString()}</small>
+                        </div>
+                        <p class="mb-0">${c.message}</p>
+                    </div>
+                `).join('')}
+                
+                <hr>
+                <form action="/enquiries/${enquiry.id}/conversation" method="POST">
+                    <div class="mb-3">
+                        <textarea name="message" class="form-control" rows="3" placeholder="Add a note or log a reply..."></textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <select name="direction" class="form-select" style="width: auto;">
+                            <option value="outbound">Sent by us</option>
+                            <option value="inbound">Received</option>
+                        </select>
+                        <select name="sent_by" class="form-select" style="width: auto;">
+                            <option value="stella">Stella</option>
+                            <option value="pete">Pete</option>
+                        </select>
+                        <button type="submit" class="btn btn-primary">Log Message</button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">Contact</div>
+            <div class="card-body">
+                <p><strong>${enquiry.first_name || ''} ${enquiry.last_name || ''}</strong></p>
+                ${enquiry.org_name ? `<p><i class="bi bi-building me-2"></i>${enquiry.org_name}</p>` : ''}
+                ${enquiry.email ? `<p><i class="bi bi-envelope me-2"></i><a href="mailto:${enquiry.email}">${enquiry.email}</a></p>` : ''}
+                ${enquiry.phone ? `<p><i class="bi bi-telephone me-2"></i>${enquiry.phone}</p>` : ''}
+            </div>
+        </div>
+        
+        <div class="card mb-4">
+            <div class="card-header">Status</div>
+            <div class="card-body">
+                <form action="/enquiries/${enquiry.id}/status" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Status</label>
+                        <select name="status" class="form-select">
+                            <option value="new" ${enquiry.status === 'new' ? 'selected' : ''}>New</option>
+                            <option value="in_progress" ${enquiry.status === 'in_progress' ? 'selected' : ''}>In Progress</option>
+                            <option value="quoted" ${enquiry.status === 'quoted' ? 'selected' : ''}>Quoted</option>
+                            <option value="converted" ${enquiry.status === 'converted' ? 'selected' : ''}>Converted</option>
+                            <option value="lost" ${enquiry.status === 'lost' ? 'selected' : ''}>Lost</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Priority</label>
+                        <select name="priority" class="form-select">
+                            <option value="low" ${enquiry.priority === 'low' ? 'selected' : ''}>Low</option>
+                            <option value="normal" ${enquiry.priority === 'normal' ? 'selected' : ''}>Normal</option>
+                            <option value="high" ${enquiry.priority === 'high' ? 'selected' : ''}>High</option>
+                            <option value="urgent" ${enquiry.priority === 'urgent' ? 'selected' : ''}>Urgent</option>
+                        </select>
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Update</button>
+                </form>
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">Actions</div>
+            <div class="card-body d-grid gap-2">
+                <form action="/enquiries/${enquiry.id}/quote" method="POST">
+                    <button type="submit" class="btn btn-success w-100">
+                        <i class="bi bi-file-earmark-text me-2"></i>Create Quote
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+` }) %>

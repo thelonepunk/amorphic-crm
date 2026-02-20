@@ -1,0 +1,60 @@
+<%- include('../layout', { body: `
+
+<h1 class="h3 mb-4">${organization ? 'Edit Organization' : 'New Organization'}</h1>
+
+<div class="row">
+    <div class="col-lg-6">
+        <div class="card">
+            <div class="card-body">
+                <form action="${organization ? '/customers/' + organization.id + '/edit' : '/customers/new'}" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Organization Name *</label>
+                        <input type="text" name="name" class="form-control" value="${organization?.name || ''}" required>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Type</label>
+                        <select name="type" class="form-select">
+                            <option value="club" ${organization?.type === 'club' ? 'selected' : ''}>Sports Club</option>
+                            <option value="school" ${organization?.type === 'school' ? 'selected' : ''}>School</option>
+                            <option value="company" ${organization?.type === 'company' ? 'selected' : ''}>Company</option>
+                            <option value="charity" ${organization?.type === 'charity' ? 'selected' : ''}>Charity</option>
+                            <option value="other" ${organization?.type === 'other' || !organization ? 'selected' : ''}>Other</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Address</label>
+                        <input type="text" name="address" class="form-control" value="${organization?.address || ''}">
+                    </div>
+                    <div class="row mb-3">
+                        <div class="col">
+                            <label class="form-label">City</label>
+                            <input type="text" name="city" class="form-control" value="${organization?.city || ''}">
+                        </div>
+                        <div class="col">
+                            <label class="form-label">Postcode</label>
+                            <input type="text" name="postcode" class="form-control" value="${organization?.postcode || ''}">
+                        </div>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Country</label>
+                        <input type="text" name="country" class="form-control" value="${organization?.country || 'UK'}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Website</label>
+                        <input type="url" name="website" class="form-control" value="${organization?.website || ''}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Notes</label>
+                        <textarea name="notes" class="form-control" rows="3">${organization?.notes || ''}</textarea>
+                    </div>
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary">${organization ? 'Save Changes' : 'Create Organization'}</button>
+                        <a href="${organization ? '/customers/' + organization.id : '/customers'}" class="btn btn-outline-secondary">Cancel</a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+` }) %>

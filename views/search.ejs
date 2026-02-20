@@ -1,0 +1,59 @@
+<%- include('layout', { body: `
+
+<h1 class="h3 mb-4">Search Results</h1>
+
+${!query ? '<p class="text-muted">Enter a search term above</p>' : `
+
+<p class="text-muted mb-4">Results for "<strong>${query}</strong>"</p>
+
+<div class="row">
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-building me-2"></i>Organizations (${results.organizations.length})</div>
+            <div class="list-group list-group-flush">
+                ${results.organizations.length === 0 ? '<div class="list-group-item text-muted">None found</div>' : ''}
+                ${results.organizations.map(o => `
+                    <a href="/customers/${o.id}" class="list-group-item list-group-item-action">
+                        <strong>${o.name}</strong>
+                        ${o.city ? `<span class="text-muted small"> - ${o.city}</span>` : ''}
+                    </a>
+                `).join('')}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-person me-2"></i>Contacts (${results.contacts.length})</div>
+            <div class="list-group list-group-flush">
+                ${results.contacts.length === 0 ? '<div class="list-group-item text-muted">None found</div>' : ''}
+                ${results.contacts.map(c => `
+                    <a href="/customers/${c.organization_id || ''}" class="list-group-item list-group-item-action">
+                        <strong>${c.first_name} ${c.last_name || ''}</strong>
+                        ${c.org_name ? `<span class="text-muted small"> - ${c.org_name}</span>` : ''}
+                        ${c.email ? `<div class="small text-muted">${c.email}</div>` : ''}
+                    </a>
+                `).join('')}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4 mb-4">
+        <div class="card">
+            <div class="card-header"><i class="bi bi-box-seam me-2"></i>Orders (${results.orders.length})</div>
+            <div class="list-group list-group-flush">
+                ${results.orders.length === 0 ? '<div class="list-group-item text-muted">None found</div>' : ''}
+                ${results.orders.map(o => `
+                    <a href="/orders/${o.id}" class="list-group-item list-group-item-action">
+                        <strong>${o.order_number || 'Draft'}</strong>
+                        ${o.org_name ? `<span class="text-muted small"> - ${o.org_name}</span>` : ''}
+                    </a>
+                `).join('')}
+            </div>
+        </div>
+    </div>
+</div>
+
+`}
+
+` }) %>

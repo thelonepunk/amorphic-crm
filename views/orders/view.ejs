@@ -1,0 +1,110 @@
+<%- include('../layout', { body: `
+
+<nav aria-label="breadcrumb" class="mb-3">
+    <ol class="breadcrumb">
+        <li class="breadcrumb-item"><a href="/orders">Orders</a></li>
+        <li class="breadcrumb-item active">${order.order_number || 'Draft'}</li>
+    </ol>
+</nav>
+
+<div class="row">
+    <div class="col-lg-8 mb-4">
+        <div class="card">
+            <div class="card-header d-flex justify-content-between">
+                <span><i class="bi bi-box-seam me-2"></i>Order ${order.order_number || ''}</span>
+                <span class="badge bg-${order.production_status === 'delivered' ? 'success' : 'primary'}">${order.production_status}</span>
+            </div>
+            <div class="card-body">
+                <h6>Items</h6>
+                ${order.items_parsed.length === 0 ? '<p class="text-muted">No items defined</p>' : `
+                    <table class="table table-sm">
+                        <thead><tr><th>Item</th><th>Qty</th><th>Price</th></tr></thead>
+                        <tbody>
+                            ${order.items_parsed.map(item => `
+                                <tr>
+                                    <td>${item.name || item.product || 'Item'}</td>
+                                    <td>${item.quantity || 1}</td>
+                                    <td>${item.price ? '£' + item.price : '-'}</td>
+                                </tr>
+                            `).join('')}
+                        </tbody>
+                    </table>
+                `}
+                
+                <div class="row mt-4">
+                    <div class="col-6">
+                        <h6>Total</h6>
+                        <h3>${order.total ? '£' + order.total.toFixed(2) : '£0.00'}</h3>
+                    </div>
+                    <div class="col-6">
+                        <h6>Payment Status</h6>
+                        <span class="badge bg-${order.payment_status === 'paid' ? 'success' : 'warning'} fs-6">${order.payment_status}</span>
+                    </div>
+                </div>
+                
+                ${order.shop_url ? `
+                    <div class="mt-4">
+                        <h6>Shop Link</h6>
+                        <a href="${order.shop_url}" target="_blank" class="btn btn-outline-primary">
+                            <i class="bi bi-shop me-2"></i>View Customer Shop
+                        </a>
+                    </div>
+                ` : ''}
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-lg-4">
+        <div class="card mb-4">
+            <div class="card-header">Customer</div>
+            <div class="card-body">
+                <h6>${order.org_name || 'Unknown'}</h6>
+                <p>${order.first_name || ''} ${order.last_name || ''}</p>
+                ${order.email ? `<p><i class="bi bi-envelope me-2"></i>${order.email}</p>` : ''}
+                ${order.address ? `
+                    <hr>
+                    <p class="mb-0">${order.address}</p>
+                    <p class="mb-0">${order.city || ''} ${order.postcode || ''}</p>
+                ` : ''}
+            </div>
+        </div>
+        
+        <div class="card">
+            <div class="card-header">Update Status</div>
+            <div class="card-body">
+                <form action="/orders/${order.id}/status" method="POST">
+                    <div class="mb-3">
+                        <label class="form-label">Production Status</label>
+                        <select name="production_status" class="form-select">
+                            <option value="pending" ${order.production_status === 'pending' ? 'selected' : ''}>Pending</option>
+                            <option value="designing" ${order.production_status === 'designing' ? 'selected' : ''}>Designing</option>
+                            <option value="approved" ${order.production_status === 'approved' ? 'selected' : ''}>Approved</option>
+                            <option value="production" ${order.production_status === 'production' ? 'selected' : ''}>In Production</option>
+                            <option value="shipped" ${order.production_status === 'shipped' ? 'selected' : ''}>Shipped</option>
+                            <option value="delivered" ${order.production_status === 'delivered' ? 'selected' : ''}>Delivered</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Payment Status</label>
+                        <select name="payment_status" class="form-select">
+                            <option value="pending" ${order.payment_status === 'pending' ? 'selected' : ''}>Pending</option>
+                            <option value="partial" ${order.payment_status === 'partial' ? 'selected' : ''}>Partial</option>
+                            <option value="paid" ${order.payment_status === 'paid' ? 'selected' : ''}>Paid</option>
+                        </select>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Est. Delivery</label>
+                        <input type="date" name="estimated_delivery" class="form-control" value="${order.estimated_delivery || ''}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label">Tracking #</label>
+                        <input type="text" name="tracking_number" class="form-control" value="${order.tracking_number || ''}">
+                    </div>
+                    <button type="submit" class="btn btn-primary w-100">Update</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+` }) %>

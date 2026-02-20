@@ -1,0 +1,38 @@
+<%- include('../layout', { body: `
+
+<div class="d-flex justify-content-between align-items-center mb-4">
+    <h1 class="h3 mb-0">Customers</h1>
+    <a href="/customers/new" class="btn btn-primary"><i class="bi bi-plus-lg me-2"></i>Add Organization</a>
+</div>
+
+<div class="card">
+    <div class="table-responsive">
+        <table class="table table-hover mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th>Organization</th>
+                    <th>Type</th>
+                    <th>Location</th>
+                    <th>Contacts</th>
+                    <th>Orders</th>
+                    <th>Created</th>
+                </tr>
+            </thead>
+            <tbody>
+                ${organizations.length === 0 ? '<tr><td colspan="6" class="text-muted text-center py-4">No organizations yet</td></tr>' : ''}
+                ${organizations.map(o => `
+                    <tr onclick="window.location='/customers/${o.id}'" style="cursor: pointer;">
+                        <td><strong>${o.name}</strong></td>
+                        <td><span class="badge bg-secondary">${o.type || 'other'}</span></td>
+                        <td>${o.city || '-'}</td>
+                        <td>${o.contact_count || 0}</td>
+                        <td>${o.order_count || 0}</td>
+                        <td class="text-muted small">${new Date(o.created_at).toLocaleDateString()}</td>
+                    </tr>
+                `).join('')}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+` }) %>
